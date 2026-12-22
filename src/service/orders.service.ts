@@ -1,3 +1,6 @@
+import { diff, requireFields } from "./changes";
+import { auditFor } from "./audit";
+import { editItems } from "./item-changes";
 import {
   BadRequestException, ConflictException, Injectable, NotFoundException
 } from "@nestjs/common";
@@ -8,8 +11,6 @@ import { Customer } from "../entities/customer.entity";
 import { OrderItem } from "../entities/order-item.entity";
 import { Order } from "../entities/order.entity";
 import { OrderAddress } from "../entities/order-address.entity";
-
-
 
 export function interval(from?: string, to?: string) {
   if (from && to && from > to)
@@ -55,6 +56,10 @@ export class OrdersService {
       });
       await manager.insert(OrderAddress, { ...this.address(input.address), order: { id } });
       await this.insertItems(manager, id, input.items);
+      const audit = auditFor(manager, id, operatorId);
+      await audit("ORDER", id, "CREATE", {
+        customerId: customer.id, itemCount: input.items.length
+      });
       return this.one(id, manager);
     });
   }
@@ -87,34 +92,66 @@ export class OrdersService {
     return order;
   }
 
-  async edit(id: string, input: UpdateOrderDto) {
-    if (!Object.values(input).some(value => value !== undefined))
-      throw new BadRequestException("Envie ao menos uma alteração");
+  async edit(id: string, input: UpdateOrderDto, operatorId: string) {
+    requireFields(input);
     return this.db.transaction(async manager => {
       const order = await manager.findOne(Order, {
         where: { id }, lock: { mode: "pessimistic_write" }
       });
       if (!order) throw new NotFoundException("Pedido não encontrado");
-      const customer = input.customer ? await this.customer(manager, input.customer) : undefined;
-      await manager.update(Order, id, {
-        status: input.status ?? order.status,
-        deliveryDate: input.deliveryDate ?? order.deliveryDate,
-        ...(customer ? { customer } : {})
-      });
-      if (input.address) {
-        await manager.update(OrderAddress, { order: { id } }, this.address(input.address));
+
+      const audit = auditFor(manager, id, operatorId);
+      const delta = diff<Order>(order, {
+        status: input.status, deliveryDate: input.deliveryDate
+      }, ["status", "deliveryDate"]);
+
+      if (input.customer) {
+        const current = await manager.findOneOrFail(Customer, {
+          where: { orders: { id } }
+        });
+        if (current.document !== input.customer.document || current.name !== input.customer.name.trim()) {
+          const next = await this.customer(manager, input.customer);
+          delta.patch.customer = next;
+          delta.changes.customerId = { before: current.id, after: next.id };
+          delta.changed = true;
+        }
       }
+
+      let relatedChange = false;
+      if (input.address) {
+        requireFields(input.address);
+        const address = await manager.findOneByOrFail(OrderAddress, { order: { id } });
+        const addressDiff = diff<OrderAddress>(address, input.address, [
+          "street", "number", "neighborhood", "complement", "city", "state", "zipCode"
+        ]);
+        if (addressDiff.changed) {
+          await manager.update(OrderAddress, address.id, addressDiff.patch);
+          await audit("ADDRESS", address.id, "UPDATE", addressDiff.changes);
+          relatedChange = true;
+        }
+      }
+
       if (input.items) {
-        await manager.delete(OrderItem, { order: { id } });
-        await this.insertItems(manager, id, input.items);
+        const itemsChanged = await editItems(manager, id, input.items, audit);
+        relatedChange = relatedChange || itemsChanged;
+      }
+      if (delta.changed) {
+        await manager.update(Order, id, delta.patch);
+        await audit("ORDER", id, "UPDATE", delta.changes);
+      } else if (relatedChange) {
+        await manager.update(Order, id, { updatedAt: () => "CURRENT_TIMESTAMP" });
       }
       return this.one(id, manager);
     });
   }
 
-  async remove(id: string) {
-    const result = await this.db.getRepository(Order).createQueryBuilder().softDelete()
-      .where('id = :id AND "deletedAt" IS NULL', { id }).execute();
-    if (!result.affected) throw new NotFoundException("Pedido não encontrado");
+  async remove(id: string, operatorId: string) {
+    await this.db.transaction(async manager => {
+      const result = await manager.createQueryBuilder().softDelete().from(Order)
+        .where('id = :id AND "deletedAt" IS NULL', { id }).execute();
+      if (!result.affected) throw new NotFoundException("Pedido não encontrado");
+      const audit = auditFor(manager, id, operatorId);
+      await audit("ORDER", id, "DELETE", { deleted: true });
+    });
   }
 }
