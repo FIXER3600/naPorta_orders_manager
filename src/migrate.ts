@@ -8,6 +8,6 @@ async function migrate() {
   } finally { await db.destroy(); }
 }
 migrate().catch(() => {
-  console.error("Falha na migration. Confira a conexão e use um banco novo para este modelo.");
+  console.error("Falha na migration. Confira a conexão e as migrations registradas em src/db.ts.");
   process.exitCode = 1;
 });
