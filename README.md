@@ -1,6 +1,6 @@
 # 📦 Gerenciador de Pedidos - naPorta
 
-API REST para gerenciar pedidos de entrega. Crie pedidos, filtre por período ou status e corrija endereços e itens sem perder o histórico das alterações.
+API REST para gerenciar pedidos de entrega. Crie pedidos, filtrar por período ou status e corrigir endereços e itens sem perder o histórico das alterações.
 
 **[Abrir o Swagger](https://br-sparkling-bar-bmkexou3-pedidos.compute.c-18.us-east-1.aws.neon.tech/docs)** · [Rodar localmente](#local)
 
