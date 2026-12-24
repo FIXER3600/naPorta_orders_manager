@@ -2,7 +2,7 @@
 
 API REST para gerenciar pedidos de entrega. Crie pedidos, filtre por período ou status e corrija endereços e itens sem perder o histórico das alterações.
 
-**[Abrir o Swagger](https://br-sparkling-bar-bmkexou3-pedidos.compute.c-18.us-east-1.aws.neon.tech/docs)** · [Especificação OpenAPI](https://br-sparkling-bar-bmkexou3-pedidos.compute.c-18.us-east-1.aws.neon.tech/docs-json) · [Rodar localmente](#local)
+**[Abrir o Swagger](https://br-sparkling-bar-bmkexou3-pedidos.compute.c-18.us-east-1.aws.neon.tech/docs)** · [Rodar localmente](#local)
 
 **URL base** · `https://br-sparkling-bar-bmkexou3-pedidos.compute.c-18.us-east-1.aws.neon.tech`
 
@@ -42,7 +42,7 @@ O nome deve ter de 2 a 120 caracteres e a senha, de 12 a 128. A API retorna `201
 
 ### 2. 🔐 Entrar · `POST /auth/login`
 
-Envie somente `email` e `password` com os valores usados no cadastro. Credenciais incorretas retornam `401`.
+Envie somente `email` e `password` com os valores usados no cadastro.
 
 Copie o valor de `accessToken` da resposta e cole em **Authorize**, sem aspas e sem o prefixo `Bearer`. O token vale por **uma hora**. Todas as rotas de pedidos retornam `401` se o token estiver ausente, inválido ou expirado.
 
@@ -57,7 +57,7 @@ Execute o exemplo do Swagger. A resposta deve trazer o status `PENDING`. Guarde 
 
 ### 4. 🔎 Filtrar pedidos · `GET /orders`
 
-Preencha `number` com o número gerado e selecione `PENDING` em `status`. A resposta deve trazer apenas o seu pedido, com `total: 1`.
+Preencha `number` com o número gerado e selecione `PENDING` em `status`.
 
 | Filtro | Regra |
 | --- | --- |
@@ -65,7 +65,7 @@ Preencha `number` com o número gerado e selecione `PENDING` em `status`. A resp
 | `from` e `to` | Filtram a **data de criação em UTC**. Use `AAAA-MM-DD`. Ambos os dias são incluídos. Para consultar um único dia, repita a data nos dois campos. |
 | `page` e `limit` | A primeira página é `1`. O padrão é 20 pedidos por página e o máximo é 100. |
 
-Para testar a validação, tente `limit=101` ou uma data inicial posterior à final. A API retorna `400`.
+Para testar a validação, tente `limit=101` ou uma data inicial posterior à final.
 
 ### 5. 📋 Consultar detalhes · `GET /orders/{id}`
 
@@ -85,13 +85,12 @@ Use o mesmo UUID e substitua o corpo do exemplo pelo JSON abaixo.
 
 Consulte o pedido novamente. O status deve ser `IN_TRANSIT`, o número do imóvel deve ser `50B` e o complemento deve estar vazio. A caneta deve aparecer junto dos itens anteriores.
 
-- Campos omitidos mantêm seus valores. Enviar `null` em `address.complement` limpa o complemento. Um corpo vazio ou uma tentativa de alterar `number` retorna `400`.
 - Use `items.add` para incluir itens, `items.update` para enviar objetos com `id` e os campos alterados, e `items.remove` para enviar uma lista de UUIDs.
 - Para editar ou remover, use o UUID de um item ativo desse pedido apenas uma vez por requisição. O pedido precisa manter de 1 a 100 itens ativos. Se uma alteração falhar, nenhuma das mudanças é aplicada.
 
 ### 7. 🗑️ Excluir · `DELETE /orders/{id}`
 
-Informe o UUID do pedido criado no passo 3. A resposta é `204`, sem corpo. Repita a consulta pelo UUID e confira o `404`. Ao filtrar pelo número, a lista deve voltar vazia. A exclusão é lógica e preserva o histórico. Já um pedido com status `CANCELED` continua visível.
+Informe o UUID do pedido criado no passo 3 para fazer o "soft delete" do pedido.
 
 ---
 
@@ -128,8 +127,6 @@ npm ci
 | `JWT_SECRET` | Use um segredo aleatório com pelo menos 32 caracteres. |
 | `DEMO_PASSWORD` | Defina uma senha de 12 a 128 caracteres para o operador local. |
 
-Mantenha os demais valores do modelo e deixe o `.env` fora do Git.
-
 ### 3. Inicie o PostgreSQL
 
 ```bash
@@ -145,7 +142,7 @@ npm run seed
 npm start
 ```
 
-A API fica em `http://127.0.0.1:3000`. Abra o [Swagger local](http://127.0.0.1:3000/docs) e siga o mesmo roteiro. Para consultar os 12 pedidos fictícios do seed, faça login com `demo@example.com` e a `DEMO_PASSWORD` do primeiro seed. Repeti-lo preserva a senha original e evita pedidos duplicados.
+A API fica em `http://127.0.0.1:3000`. Abra o [Swagger local](http://127.0.0.1:3000/docs) e siga o mesmo roteiro. Para consultar os 12 pedidos fictícios do seed, faça login com `demo@example.com` e a `DEMO_PASSWORD` do primeiro seed.
 
 Após editar o código, pare a API e execute `npm run build` e `npm start`.
 
