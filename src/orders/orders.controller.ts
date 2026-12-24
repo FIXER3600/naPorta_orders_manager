@@ -2,14 +2,16 @@ import {
   Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe,
   Patch, Post, Query, Req, UseGuards
 } from "@nestjs/common";
-import { JwtGuard, type AuthRequest } from "../auth";
-import { CreateOrderDto, FiltersDto, UpdateOrderDto } from "../dto";
-import { OrdersService } from "../service/orders.service";
+import { JwtGuard, type AuthRequest } from "../auth/jwt.guard";
+import { CreateOrderDto } from "./dto/create-order.dto";
+import { FiltersDto } from "./dto/filters.dto";
+import { UpdateOrderDto } from "./dto/update-order.dto";
+import { OrdersService } from "./services/orders.service";
 
 @Controller("orders")
 @UseGuards(JwtGuard)
 export class OrdersController {
-  constructor(private orders: OrdersService) {}
+  constructor(private orders: OrdersService) { }
 
   @Post()
   create(@Body() body: CreateOrderDto, @Req() request: AuthRequest) {

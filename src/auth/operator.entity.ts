@@ -1,5 +1,5 @@
 import { Column, Entity, OneToMany, PrimaryColumn, Relation } from "typeorm";
-import { Order } from "./order.entity";
+import { Order } from "../orders/entities/order.entity";
 
 @Entity("operators")
 export class Operator {

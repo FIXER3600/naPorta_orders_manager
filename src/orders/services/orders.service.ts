@@ -1,4 +1,5 @@
-import { diff, requireFields } from "./changes";
+import { diff, requireFields } from "../rules/changes";
+import { interval } from "../rules/interval";
 import { auditFor } from "./audit";
 import { editItems } from "./item-changes";
 import {
@@ -6,25 +7,17 @@ import {
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { DataSource, EntityManager } from "typeorm";
-import { AddressDto, CreateOrderDto, CustomerDto, FiltersDto, ItemDto, UpdateOrderDto } from "../dto";
+import { AddressDto, CreateOrderDto, CustomerDto, ItemDto } from "../dto/create-order.dto";
+import { FiltersDto } from "../dto/filters.dto";
+import { UpdateOrderDto } from "../dto/update-order.dto";
 import { Customer } from "../entities/customer.entity";
 import { OrderItem } from "../entities/order-item.entity";
 import { Order } from "../entities/order.entity";
 import { OrderAddress } from "../entities/order-address.entity";
 
-export function interval(from?: string, to?: string) {
-  if (from && to && from > to)
-    throw new BadRequestException("A data inicial deve vir antes ou no mesmo dia da final");
-  const midnight = (date: string) => new Date(date + "T00:00:00.000Z");
-  const start = from ? midnight(from) : undefined;
-  const end = to ? midnight(to) : undefined;
-  if (end) end.setUTCDate(end.getUTCDate() + 1);
-  return { start, end };
-}
-
 @Injectable()
 export class OrdersService {
-  constructor(private db: DataSource) {}
+  constructor(private db: DataSource) { }
 
   private async customer(manager: EntityManager, input: CustomerDto) {
     const document = input.document;

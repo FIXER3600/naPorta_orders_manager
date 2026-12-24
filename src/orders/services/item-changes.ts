@@ -2,8 +2,8 @@ import { BadRequestException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { EntityManager, IsNull } from "typeorm";
 import { OrderItem } from "../entities/order-item.entity";
-import { PatchItemsDto } from "../dto";
-import { diff, requireFields } from "./changes";
+import { PatchItemsDto } from "../dto/update-order.dto";
+import { diff, requireFields } from "../rules/changes";
 import type { Audit } from "./audit";
 
 export async function editItems(manager: EntityManager, orderId: string,

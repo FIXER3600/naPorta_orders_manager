@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { database } from "./db";
-import { hashPassword } from "./password";
-import { Operator } from "./entities/operator.entity";
-import { Customer } from "./entities/customer.entity";
-import { Order, Status } from "./entities/order.entity";
-import { OrderAddress } from "./entities/order-address.entity";
-import { OrderItem } from "./entities/order-item.entity";
+import { database } from "./data-source";
+import { hashPassword } from "../auth/password";
+import { Operator } from "../auth/operator.entity";
+import { Customer } from "../orders/entities/customer.entity";
+import { Order, Status } from "../orders/entities/order.entity";
+import { OrderAddress } from "../orders/entities/order-address.entity";
+import { OrderItem } from "../orders/entities/order-item.entity";
 
 export async function seed() {
   const password = process.env.DEMO_PASSWORD;
@@ -47,7 +47,10 @@ export async function seed() {
     console.log("Seed concluído. Operador: demo@example.com");
   } finally { await db.destroy(); }
 }
-if (require.main === module) seed().catch(() => {
-  console.error("Falha no seed. Confira DEMO_PASSWORD e as migrations.");
+if (require.main === module) seed().catch((error: unknown) => {
+  const code = error instanceof Error && "code" in error ? String(error.code) : "";
+  console.error("Falha no seed.", code, code === "42P01"
+    ? "Confira o nome das tabelas e execute as migrations."
+    : "Confira a conexão e a senha de demonstração.");
   process.exitCode = 1;
 });

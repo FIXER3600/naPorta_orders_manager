@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, DeleteDateColumn, Entity, Generated, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryGeneratedColumn, Relation, UpdateDateColumn } from "typeorm";
 import { Customer } from "./customer.entity";
-import { Operator } from "./operator.entity";
+import { Operator } from "../../auth/operator.entity";
 import { OrderAddress } from "./order-address.entity";
 import { OrderItem } from "./order-item.entity";
 
