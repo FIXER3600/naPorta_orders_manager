@@ -33,14 +33,18 @@ export class OrdersController {
   @Get()
   @ApiOperation({ summary: "Listar e filtrar pedidos" })
   @ApiOkResponse({ description: "Lista paginada com data, page, limit, total e totalPages" })
-  list(@Query() query: FiltersDto) { return this.orders.list(query); }
+  list(@Query() query: FiltersDto, @Req() request: AuthRequest) {
+    return this.orders.list(query, request.operatorId);
+  }
 
   @Get(":id")
   @ApiOperation({ summary: "Consultar pedido" })
   @ApiParam({ name: "id", format: "uuid", description: "UUID retornado na criação ou listagem" })
   @ApiNotFoundResponse({ description: "Pedido inexistente ou excluído" })
   @ApiOkResponse({ description: "Pedido com cliente, endereço e itens ativos" })
-  one(@Param("id", ParseUUIDPipe) id: string) { return this.orders.one(id); }
+  one(@Param("id", ParseUUIDPipe) id: string, @Req() request: AuthRequest) {
+    return this.orders.one(id, request.operatorId);
+  }
 
   @Patch(":id")
   @ApiOperation({ summary: "Alterar campos do pedido" })

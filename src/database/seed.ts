@@ -17,7 +17,7 @@ export async function seed() {
     await db.transaction(async manager => {
       const email = "demo@example.com";
       await manager.createQueryBuilder().insert().into(Operator)
-        .values({ id: randomUUID(), email, passwordHash }).orIgnore().execute();
+        .values({ id: randomUUID(), name: "Demonstração", email, passwordHash }).orIgnore().execute();
       const createdBy = await manager.findOneByOrFail(Operator, { email });
       const day = 86_400_000;
       for (let i = 1; i <= 12; i++) {
@@ -26,8 +26,8 @@ export async function seed() {
         const index = (i - 1) % 4 + 1;
         const document = String(index).padStart(11, "0");
         await manager.createQueryBuilder().insert().into(Customer)
-          .values({ name: "Cliente fictício " + index, document }).orIgnore().execute();
-        const customer = await manager.findOneByOrFail(Customer, { document });
+          .values({ operatorId: createdBy.id, name: "Cliente fictício " + index, document }).orIgnore().execute();
+        const customer = await manager.findOneByOrFail(Customer, { operatorId: createdBy.id, document });
         await manager.insert(Order, {
           id, createdBy, customer, status: Object.values(Status)[(i - 1) % 4],
           createdAt: new Date(Date.now() - (i - 1) * day),

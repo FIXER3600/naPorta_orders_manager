@@ -39,7 +39,7 @@ npm run deploy:neon
 neon functions get pedidos
 ```
 
-O deploy compila o TypeScript, empacota a aplicação e envia a função configurada em `neon.ts`. Abra `/docs` na URL da função para acessar o Swagger. Faça login e consulte `GET /orders`. Em um banco novo, o seed cria 12 pedidos.
+O deploy compila o TypeScript, empacota a aplicação e envia a função configurada em `neon.ts`. Abra `/docs` na URL da função para acessar o Swagger. Crie uma conta em `POST /auth/register`, faça login em `POST /auth/login` e consulte `GET /orders` com o token. A conta nova começa sem pedidos. Os 12 pedidos do seed pertencem a `demo@example.com`.
 
 ## 4. Atualize a aplicação
 

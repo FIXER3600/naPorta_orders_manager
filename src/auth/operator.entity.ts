@@ -4,6 +4,7 @@ import { Order } from "../orders/entities/order.entity";
 @Entity("operators")
 export class Operator {
 	@PrimaryColumn("uuid") id!: string;
+	@Column({ length: 120 }) name!: string;
 	@Column({ unique: true }) email!: string;
 	@Column({ select: false }) passwordHash!: string
 

@@ -11,7 +11,7 @@ export async function createApp(customSwaggerUiPath?: string) {
   }));
   const config = new DocumentBuilder()
     .setTitle("naPorta · Pedidos")
-    .setDescription("Faça login com demo@example.com e a senha de demonstração. Em **Authorize**, cole apenas o valor de **accessToken**. O token vale por uma hora.")
+    .setDescription("Crie sua conta em **POST /auth/register** e faça login em **POST /auth/login**. Em **Authorize**, cole apenas o valor de **accessToken**. O token vale por uma hora. Cada conta acessa apenas os próprios pedidos.")
     .setVersion("1.0")
     .addTag("Autenticação")
     .addTag("Pedidos")

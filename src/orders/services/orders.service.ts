@@ -19,12 +19,12 @@ import { OrderAddress } from "../entities/order-address.entity";
 export class OrdersService {
   constructor(private db: DataSource) { }
 
-  private async customer(manager: EntityManager, input: CustomerDto) {
+  private async customer(manager: EntityManager, input: CustomerDto, operatorId: string) {
     const document = input.document;
     const name = input.name.trim();
     await manager.createQueryBuilder().insert().into(Customer)
-      .values({ document, name }).orIgnore().execute();
-    const customer = await manager.findOneByOrFail(Customer, { document });
+      .values({ operatorId, document, name }).orIgnore().execute();
+    const customer = await manager.findOneByOrFail(Customer, { operatorId, document });
     if (customer.name !== name)
       throw new ConflictException("Documento já vinculado a outro nome");
     return customer;
@@ -42,7 +42,7 @@ export class OrdersService {
 
   async create(input: CreateOrderDto, operatorId: string) {
     return this.db.transaction(async manager => {
-      const customer = await this.customer(manager, input.customer);
+      const customer = await this.customer(manager, input.customer, operatorId);
       const id = randomUUID();
       await manager.insert(Order, {
         id, customer, createdBy: { id: operatorId }, deliveryDate: input.deliveryDate
@@ -53,15 +53,16 @@ export class OrdersService {
       await audit("ORDER", id, "CREATE", {
         customerId: customer.id, itemCount: input.items.length
       });
-      return this.one(id, manager);
+      return this.one(id, operatorId, manager);
     });
   }
 
-  async list(filters: FiltersDto) {
+  async list(filters: FiltersDto, operatorId: string) {
     const { start, end } = interval(filters.from, filters.to);
     const page = Number(filters.page), limit = Number(filters.limit);
     const query = this.db.getRepository(Order).createQueryBuilder("o")
       .innerJoin("o.customer", "c")
+      .where("o.created_by_id = :operatorId", { operatorId })
       .select(["o.id", "o.number", "o.status", "o.deliveryDate", "o.createdAt", "c.id", "c.name"]);
     if (filters.number) {
       const number = Number(filters.number);
@@ -76,9 +77,9 @@ export class OrdersService {
     return { data, page, limit, total, totalPages: Math.ceil(total / limit) };
   }
 
-  async one(id: string, manager = this.db.manager) {
+  async one(id: string, operatorId: string, manager = this.db.manager) {
     const order = await manager.findOne(Order, {
-      where: { id }, relations: { customer: true, address: true, items: true },
+      where: { id, createdBy: { id: operatorId } }, relations: { customer: true, address: true, items: true },
       order: { items: { position: "ASC" } }
     });
     if (!order) throw new NotFoundException("Pedido não encontrado");
@@ -88,9 +89,9 @@ export class OrdersService {
   async edit(id: string, input: UpdateOrderDto, operatorId: string) {
     requireFields(input);
     return this.db.transaction(async manager => {
-      const order = await manager.findOne(Order, {
-        where: { id }, lock: { mode: "pessimistic_write" }
-      });
+      const order = await manager.createQueryBuilder(Order, "o")
+        .where("o.id = :id AND o.created_by_id = :operatorId", { id, operatorId })
+        .setLock("pessimistic_write").getOne();
       if (!order) throw new NotFoundException("Pedido não encontrado");
 
       const audit = auditFor(manager, id, operatorId);
@@ -103,7 +104,7 @@ export class OrdersService {
           where: { orders: { id } }
         });
         if (current.document !== input.customer.document || current.name !== input.customer.name.trim()) {
-          const next = await this.customer(manager, input.customer);
+          const next = await this.customer(manager, input.customer, operatorId);
           delta.patch.customer = next;
           delta.changes.customerId = { before: current.id, after: next.id };
           delta.changed = true;
@@ -134,14 +135,14 @@ export class OrdersService {
       } else if (relatedChange) {
         await manager.update(Order, id, { updatedAt: () => "CURRENT_TIMESTAMP" });
       }
-      return this.one(id, manager);
+      return this.one(id, operatorId, manager);
     });
   }
 
   async remove(id: string, operatorId: string) {
     await this.db.transaction(async manager => {
       const result = await manager.createQueryBuilder().softDelete().from(Order)
-        .where('id = :id AND "deletedAt" IS NULL', { id }).execute();
+        .where('id = :id AND created_by_id = :operatorId AND "deletedAt" IS NULL', { id, operatorId }).execute();
       if (!result.affected) throw new NotFoundException("Pedido não encontrado");
       const audit = auditFor(manager, id, operatorId);
       await audit("ORDER", id, "DELETE", { deleted: true });

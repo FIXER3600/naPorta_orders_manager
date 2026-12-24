@@ -41,7 +41,7 @@ test("testando se a API gerencia pedidos via HTTP com PostgreSQL real", async t 
       "Content-Type": "application/json",
       ...(token ? { Authorization: "Bearer " + token } : {})
     }, body: body === undefined ? undefined : JSON.stringify(body) });
-  await t.test("testando se o Swagger documenta o login e as rotas protegidas de pedidos", async () => {
+  await t.test("testando se o Swagger documenta o cadastro, o login e as rotas protegidas de pedidos", async () => {
     const page = await send("/docs");
     assert.equal(page.status, 200);
     assert.match(await page.text(), /swagger-ui-bundle.js/);
@@ -50,6 +50,8 @@ test("testando se a API gerencia pedidos via HTTP com PostgreSQL real", async t 
     const spec = await response.json();
     assert.equal(spec.components.securitySchemes.bearer.scheme, "bearer");
     assert.equal(spec.paths["/auth/login"].post.security, undefined);
+    assert.equal(spec.paths["/auth/register"].post.security, undefined);
+    assert.deepEqual(spec.components.schemas.RegisterDto.required.sort(), ["email", "name", "password"]);
     assert.deepEqual(Object.keys(spec.paths["/orders"]).sort(), ["get", "post"]);
     assert.deepEqual(Object.keys(spec.paths["/orders/{id}"]).sort(), ["delete", "get", "patch"]);
     for (const path of ["/orders", "/orders/{id}"]) {
@@ -57,9 +59,31 @@ test("testando se a API gerencia pedidos via HTTP com PostgreSQL real", async t 
         assert.deepEqual(operation.security, [{ bearer: [] }]);
       }
     }
-    assert.equal(spec.components.schemas.LoginDto.properties.email.example, "demo@example.com");
+    assert.equal(spec.components.schemas.LoginDto.properties.password.format, "password");
     assert.equal(spec.components.schemas.CreateOrderDto.properties.items.type, "array");
     assert.equal(spec.paths["/orders"].get.parameters.length, 6);
+  });
+
+  const newAccount = { name: "  Ana Silva  ", email: randomUUID() + "@example.com", password: randomUUID() };
+  await t.test("testando se o cadastro exige apenas nome, e-mail e senha válidos", async () => {
+    for (const invalid of [
+      { name: undefined }, { name: "   " }, { name: " B " }, { name: "a".repeat(121) },
+      { email: undefined }, { email: "invalido" }, { password: undefined }, { password: "curta" },
+      { password: " ".repeat(12) }, { password: "a".repeat(129) }, { id: randomUUID() }
+    ]) {
+      const response = await send("/auth/register", "POST", { ...newAccount, ...invalid });
+      assert.equal(response.status, 400);
+    }
+  });
+
+  await t.test("testando se cadastros simultâneos com o mesmo e-mail criam uma única conta", async () => {
+    const responses = await Promise.all([newAccount.email, " " + newAccount.email.toUpperCase() + " "].map(
+      email => send("/auth/register", "POST", { ...newAccount, email })
+    ));
+    assert.deepEqual(responses.map(r => r.status).sort(), [201, 409]);
+    const user = await responses.find(r => r.status === 201)!.json();
+    assert.deepEqual(user, { id: user.id, name: "Ana Silva", email: newAccount.email });
+    assert.match(user.id, /^[a-f0-9-]{36}$/);
   });
 
   const credentials = { email: "demo@example.com", password: process.env.DEMO_PASSWORD };
@@ -110,6 +134,33 @@ test("testando se a API gerencia pedidos via HTTP com PostgreSQL real", async t 
   assert.equal(a.status, "PENDING");
   assert.deepEqual(a.items.map(item => item.description), ["Livro", "Caderno"]);
   const path = "/orders/" + a.id;
+  await t.test("testando se o novo usuário entra e acessa somente seus próprios pedidos e clientes", async () => {
+    const res = await send("/auth/login", "POST", {
+      email: newAccount.email.toUpperCase(), password: newAccount.password
+    });
+    assert.equal(res.status, 200);
+    const token = (await res.json()).accessToken;
+    const own = (url: string, method = "GET", body?: unknown) => send(url, method, body, token);
+    const initial = await own("/orders");
+    assert.equal(initial.status, 200);
+    assert.equal((await initial.json()).total, 0);
+    assert.equal((await own(path)).status, 404);
+    assert.equal((await own(path, "PATCH", { status: "DELIVERED" })).status, 404);
+    assert.equal((await own(path, "DELETE")).status, 404);
+    const created = await own("/orders", "POST", {
+      ...order, customer: { document, name: "Outro cliente" }
+    });
+    assert.equal(created.status, 201);
+    const other = await created.json();
+    assert.notEqual(other.customer.id, a.customer.id);
+    assert.equal(other.customer.operatorId, undefined);
+    const otherPath = "/orders/" + other.id;
+    assert.equal((await api(otherPath)).status, 404);
+    assert.equal((await list("number=" + other.number)).total, 0);
+    assert.equal((await own(otherPath, "PATCH", { status: "IN_TRANSIT" })).status, 200);
+    assert.equal((await own(otherPath, "DELETE")).status, 204);
+  });
+
   const read = async (id: string) => {
     const res = await api("/orders/" + id);
     assert.equal(res.status, 200);
@@ -197,10 +248,10 @@ test("testando se a API gerencia pedidos via HTTP com PostgreSQL real", async t 
   assert.deepEqual(await read(a.id), beforeError);
   assert.equal((await logs()).length, history.length);
 
-  // Um operador inexistente faz a gravação da auditoria falhar.
+  // O acesso é rejeitado antes de qualquer alteração ou registro de auditoria.
   await assert.rejects(service.edit(a.id, {
     items: { update: [{ id: book.id, priceCents: 99 }] }
-  }, randomUUID()), { code: "23503" });
+  }, randomUUID()), { status: 404 });
   assert.deepEqual(await read(a.id), beforeError);
   assert.equal((await logs()).length, history.length);
 
