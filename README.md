@@ -1,4 +1,4 @@
-# 📦 Backend - naPorta
+# 📦 Gerenciador de Pedidos - naPorta
 
 API REST para gerenciar pedidos de entrega. Crie pedidos, filtre por período ou status e corrija endereços e itens sem perder o histórico das alterações.
 
