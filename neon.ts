@@ -6,7 +6,7 @@ export default defineConfig({
   functions: {
     pedidos: {
       name: "naPorta API",
-      source: "./dist/neon/index.mjs",
+      source: "./dist/neon",
       bundler: "none",
       env: {
         JWT_SECRET: { value: process.env.JWT_SECRET, required: true }

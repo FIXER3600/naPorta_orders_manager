@@ -41,6 +41,27 @@ test("testando se a API gerencia pedidos via HTTP com PostgreSQL real", async t 
       "Content-Type": "application/json",
       ...(token ? { Authorization: "Bearer " + token } : {})
     }, body: body === undefined ? undefined : JSON.stringify(body) });
+  await t.test("testando se o Swagger documenta o login e as rotas protegidas de pedidos", async () => {
+    const page = await send("/docs");
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /swagger-ui-bundle.js/);
+    const response = await send("/docs-json");
+    assert.equal(response.status, 200);
+    const spec = await response.json();
+    assert.equal(spec.components.securitySchemes.bearer.scheme, "bearer");
+    assert.equal(spec.paths["/auth/login"].post.security, undefined);
+    assert.deepEqual(Object.keys(spec.paths["/orders"]).sort(), ["get", "post"]);
+    assert.deepEqual(Object.keys(spec.paths["/orders/{id}"]).sort(), ["delete", "get", "patch"]);
+    for (const path of ["/orders", "/orders/{id}"]) {
+      for (const operation of Object.values<{ security: unknown }>(spec.paths[path])) {
+        assert.deepEqual(operation.security, [{ bearer: [] }]);
+      }
+    }
+    assert.equal(spec.components.schemas.LoginDto.properties.email.example, "demo@example.com");
+    assert.equal(spec.components.schemas.CreateOrderDto.properties.items.type, "array");
+    assert.equal(spec.paths["/orders"].get.parameters.length, 6);
+  });
+
   const credentials = { email: "demo@example.com", password: process.env.DEMO_PASSWORD };
   const wrong = await send("/auth/login", "POST", { ...credentials, password: "senha-errada-12345" });
   assert.equal(wrong.status, 401);

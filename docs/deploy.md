@@ -1,6 +1,6 @@
 # Deploy da API no Neon Functions
 
-A [API da demonstração](https://br-sparkling-bar-bmkexou3-pedidos.compute.c-18.us-east-1.aws.neon.tech) usa a função `pedidos` e o PostgreSQL 17 na mesma região. Para consultar a API, siga as instruções do [README](../README.md). Os passos abaixo são para quem administra o deploy.
+A [API da demonstração](https://br-sparkling-bar-bmkexou3-pedidos.compute.c-18.us-east-1.aws.neon.tech/docs) usa a função `pedidos` e o PostgreSQL 17 na mesma região. Para consultar a API, siga as instruções do [README](../README.md). Os passos abaixo são para quem administra o deploy.
 
 ## 1. Vincule o projeto
 
@@ -39,7 +39,7 @@ npm run deploy:neon
 neon functions get pedidos
 ```
 
-O deploy compila o TypeScript, empacota a aplicação e envia a função configurada em `neon.ts`. Use a URL da função sem a barra final como `baseUrl` no Postman. Faça login e consulte `GET /orders`. Em um banco novo, o seed cria 12 pedidos.
+O deploy compila o TypeScript, empacota a aplicação e envia a função configurada em `neon.ts`. Abra `/docs` na URL da função para acessar o Swagger. Faça login e consulte `GET /orders`. Em um banco novo, o seed cria 12 pedidos.
 
 ## 4. Atualize a aplicação
 

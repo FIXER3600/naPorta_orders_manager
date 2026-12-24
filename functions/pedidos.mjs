@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { join } from "node:path";
 import { attachDatabasePool } from "@neon/functions";
 import inject from "light-my-request";
 import { DataSource } from "typeorm";
@@ -6,7 +7,7 @@ import { DataSource } from "typeorm";
 import { createApp } from "../dist/src/app.js";
 
 async function initialize() {
-  const app = await createApp();
+  const app = await createApp(join(import.meta.dirname, "swagger"));
   await app.init();
   attachDatabasePool(app.get(DataSource).driver.master);
   return app.getHttpAdapter().getInstance();
@@ -35,7 +36,7 @@ export default async function handle(request) {
     headers,
     payload
   });
-  const body = result.payload || null;
+  const body = result.rawPayload.length ? result.rawPayload : null;
   return new Response(body, {
     status: result.statusCode,
     headers: { "content-type": result.headers["content-type"] ?? "application/json", "cache-control": "no-store" }

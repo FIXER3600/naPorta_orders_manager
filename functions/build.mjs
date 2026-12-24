@@ -1,4 +1,15 @@
+import { copyFile, mkdir } from "node:fs/promises";
+import getAbsoluteFSPath from "swagger-ui-dist/absolute-path.js";
 import { build } from "esbuild";
+
+// A função serve somente os arquivos públicos do Swagger nesta pasta.
+await mkdir("dist/neon/swagger", { recursive: true });
+for (const file of [
+  "swagger-ui.css", "swagger-ui-bundle.js", "swagger-ui-standalone-preset.js",
+  "favicon-16x16.png", "favicon-32x32.png"
+]) {
+  await copyFile(getAbsoluteFSPath() + "/" + file, "dist/neon/swagger/" + file);
+}
 
 // Empacote o JavaScript do tsc para manter os decorators e a injeção do Nest.
 await build({
